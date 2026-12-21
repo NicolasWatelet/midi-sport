@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Midi">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <title>Midi</title>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <h1>Séances</h1>
+        <p id="week-text" class="week-text"></p>
+      </div>
+      <div class="top-actions">
+        <span id="sync-chip" class="chip-status" hidden></span>
+        <button id="settings-btn" class="icon-btn" type="button" aria-label="Réglages">⚙︎</button>
+      </div>
+    </header>
+
+    <section class="week" aria-label="Semaine en cours">
+      <ol id="week-strip" class="week-strip"></ol>
+    </section>
+
+    <div id="groups"></div>
+
+    <p id="empty" class="empty" hidden>
+      <strong>Rien de prévu.</strong><br>
+      Écris une séance en bas, par exemple « course demain ».
+    </p>
+
+    <details id="done-section" class="done" hidden>
+      <summary id="done-summary">Faites</summary>
+      <ul id="done" class="sessions"></ul>
+    </details>
+
+    <footer class="foot">
+      <button id="sync-btn" class="link-btn" type="button" hidden>Synchroniser avec Google</button>
+      <button id="ics-btn" class="link-btn" type="button">Ajouter à Calendrier (.ics)</button>
+    </footer>
+  </main>
+
+  <form id="composer" class="composer" autocomplete="off">
+    <div id="chips" class="chips" aria-live="polite"></div>
+    <div id="suggestions" class="chips suggestions"></div>
+    <div class="composer-row">
+      <label for="add-input" class="sr-only">Nouvelle séance</label>
+      <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="Ex : muscu jambes vendredi"
+             autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button type="submit" id="add-btn" class="add-btn" aria-label="Ajouter la séance">＋</button>
+    </div>
+  </form>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-action" type="button" hidden>Annuler</button>
+  </div>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h2>Google Calendar</h2>
+      <p class="hint">Les séances sont ajoutées à ton agenda avec une alerte à 12h00. Sans identifiant, l'app reste locale et tu peux exporter un fichier .ics.</p>
+      <label>Identifiant client OAuth
+        <input id="client-id" type="text" placeholder="123…apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Agenda
+        <input id="calendar-id" type="text" placeholder="primary" autocomplete="off" spellcheck="false">
+      </label>
+      <menu>
+        <button value="cancel" type="button" id="settings-cancel" class="link-btn">Annuler</button>
+        <button value="save" id="settings-save" class="primary-btn">Enregistrer</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

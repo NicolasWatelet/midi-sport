@@ -1,0 +1,1 @@
+{ "name": "midi-sport", "private": true, "type": "module", "scripts": { "test": "TZ=Europe/Paris node --test \"test/*.test.js\"" } }
