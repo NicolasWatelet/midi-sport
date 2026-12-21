@@ -13,7 +13,10 @@ Phrases comprises : `aujourd'hui`, `demain`, `après-demain`, un jour de semaine
 ## Utilisation
 
 - **Saisie** (barre en bas, à portée de pouce) : des puces montrent en direct ce qui est compris (type, jour, heure). Si le type n'est pas reconnu, touche « Course » ou « Musculation ».
-- **Liste** groupée par jour (« En retard », « Aujourd'hui », « Demain »…), avec la semaine en cours en haut (un point par jour : vide = prévu, plein = fait).
+- **Calendrier** en haut, en bascule **Semaine / Mois** (flèches pour naviguer, « Aujourd'hui » pour revenir). Les cases ont une taille fixe. Chaque pastille est une séance : **couleur = type** (orange course, violet musculation), **remplissage = état** (pleine = faite, claire = à venir, grise en pointillés = manquée).
+- **Toucher un jour** affiche ses séances dessous. Une phrase saisie sans date tombe sur le jour choisi.
+- **Déplacer une séance** : maintiens-la (doigt) ou attrape-la (souris) puis dépose-la sur un jour ; ou touche 📅 pour choisir une date. L'heure est conservée, une notification propose « Annuler », et l'événement Google suit s'il existe.
+- **Liste « À venir »** groupée par jour (« En retard », « Aujourd'hui », « Demain »…).
 - **Cocher** avec le rond à gauche ; les séances faites passent dans « Faites ». **Supprimer** avec ✕ : une notification propose « Annuler » pendant 6 secondes.
 
 ## Lancer

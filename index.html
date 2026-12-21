@@ -26,11 +26,44 @@
       </div>
     </header>
 
-    <section class="week" aria-label="Semaine en cours">
-      <ol id="week-strip" class="week-strip"></ol>
+    <section id="cal" class="cal" aria-label="Calendrier">
+      <div class="cal-bar">
+        <div class="seg" role="group" aria-label="Affichage">
+          <button id="mode-week" class="seg-btn" type="button" aria-pressed="true">Semaine</button>
+          <button id="mode-month" class="seg-btn" type="button" aria-pressed="false">Mois</button>
+        </div>
+        <button id="cal-today" class="link-btn today-btn" type="button" hidden>Aujourd'hui</button>
+      </div>
+      <div class="cal-nav">
+        <button id="cal-prev" class="icon-btn" type="button" aria-label="Période précédente">‹</button>
+        <h2 id="cal-label" class="cal-label" aria-live="polite"></h2>
+        <button id="cal-next" class="icon-btn" type="button" aria-label="Période suivante">›</button>
+      </div>
+      <div class="cal-head" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div id="cal-grid" class="cal-grid"></div>
+      <ul class="legend" aria-label="Légende">
+        <li><span class="pip run"></span>Course</li>
+        <li><span class="pip strength"></span>Muscu</li>
+        <li><span class="pip s-done"></span>Faite</li>
+        <li><span class="pip s-planned"></span>À venir</li>
+        <li><span class="pip s-missed"></span>Manquée</li>
+      </ul>
     </section>
 
-    <div id="groups"></div>
+    <section id="day-panel" class="day-panel" aria-live="polite">
+      <div class="day-head">
+        <h2 id="day-title"></h2>
+        <button id="day-add" class="link-btn" type="button">Ajouter</button>
+      </div>
+      <ul id="day-list" class="sessions"></ul>
+      <p id="day-empty" class="day-empty" hidden>Rien de prévu ce jour.</p>
+      <p class="hint-drag">Astuce : maintiens une séance puis glisse-la sur un autre jour pour la déplacer.</p>
+    </section>
+
+    <details id="upcoming" class="upcoming" open>
+      <summary>À venir</summary>
+      <div id="groups"></div>
+    </details>
 
     <p id="empty" class="empty" hidden>
       <strong>Rien de prévu.</strong><br>
@@ -58,6 +91,8 @@
       <button type="submit" id="add-btn" class="add-btn" aria-label="Ajouter la séance">＋</button>
     </div>
   </form>
+
+  <input id="move-date" class="sr-only" type="date" tabindex="-1" aria-hidden="true">
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toast-text"></span>

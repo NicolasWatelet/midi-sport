@@ -32,6 +32,12 @@ export function makeSession(parsed, id = crypto.randomUUID()) {
   };
 }
 
+/** Même heure, autre jour (heure locale) : sert au déplacement d'une séance. */
+export function moveStart(startIso, date) {
+  const d = new Date(startIso);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), d.getHours(), d.getMinutes()).toISOString();
+}
+
 /** Prochaines d'abord ; les séances faites sont classées à part, plus récentes d'abord. */
 export function splitSessions(sessions) {
   const byStart = (a, b) => new Date(a.start) - new Date(b.start);

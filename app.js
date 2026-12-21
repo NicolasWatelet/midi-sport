@@ -1,11 +1,13 @@
 import { parseSession, buildTitle, TYPES } from "./parse.js";
-import { makeSession, splitSessions, displayTitle } from "./session.js";
+import { makeSession, splitSessions, moveStart } from "./session.js";
 import { buildIcs } from "./ics.js";
-import { dayLabel, groupByDay, weekSummary, weekText } from "./view.js";
+import { dayLabel, groupByDay, weekSummary, weekText, monthGrid, weekGrid, shiftAnchor, isInPeriod, sessionsOn, isoDay, fromIsoDay } from "./view.js";
+import { enableDrag } from "./drag.js";
 import * as gcal from "./gcal.js";
 
 const KEY = "midi:v1";
 const SETTINGS_KEY = "midi:settings";
+const VIEW_KEY = "midi:view";
 const SUGGESTIONS = ["Course demain", "Muscu ce soir", "Footing samedi 9h"];
 const CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';
 const $ = (id) => document.getElementById(id);
@@ -26,6 +28,10 @@ let settings = {
 };
 let forcedType = null;   // type choisi à la main quand la phrase n'en contient pas
 let removed = null;      // { session, timer } : suppression annulable
+let viewMode = localStorage.getItem(VIEW_KEY) === "month" ? "month" : "week";
+let anchor = new Date();  // jour de référence de la période affichée
+let selected = null;      // jour choisi dans le calendrier (null = aujourd'hui)
+const dayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(sessions));
 const googleOn = () => Boolean(settings.clientId);
@@ -33,7 +39,8 @@ const cfg = () => ({ clientId: settings.clientId, calendarId: settings.calendarI
 
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const shortDayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-const weekdayInitial = new Intl.DateTimeFormat("fr-FR", { weekday: "narrow" });
+const longDayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const capitalize = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const stripEmoji = (title) => title.replace(/^(🏃|🏋️|📅)\s*/u, "");
 
 // --- Notification (avec « Annuler » facultatif) ----------------------------------
@@ -82,8 +89,13 @@ async function syncAll() {
 // --- Actions --------------------------------------------------------------------
 
 function currentParse() {
-  const parsed = parseSession($("add-input").value);
-  if (!parsed.type && forcedType) return { ...parsed, type: forcedType, title: buildTitle(forcedType, parsed.detail) };
+  let parsed = parseSession($("add-input").value);
+  if (!parsed.type && forcedType) parsed = { ...parsed, type: forcedType, title: buildTitle(forcedType, parsed.detail) };
+  // Sans date dans la phrase, on prend le jour choisi dans le calendrier.
+  if (!parsed.hasDate && selected) {
+    const t = parsed.start;
+    parsed = { ...parsed, hasDate: true, start: new Date(selected.getFullYear(), selected.getMonth(), selected.getDate(), t.getHours(), t.getMinutes()) };
+  }
   return parsed;
 }
 
@@ -105,6 +117,28 @@ function toggleDone(id, row) {
     save(); render();
     if (s.gcalId) void syncOne(s, "upsert");
   }, 220);
+}
+
+/** Déplace une séance vers un autre jour en gardant son heure ; l'événement Google suit s'il existe. */
+function moveSession(id, date, { undo = true } = {}) {
+  const s = sessions.find((x) => x.id === id);
+  if (!s) return;
+  const previous = s.start;
+  const next = moveStart(previous, date);
+  if (next === previous) return;
+  s.start = next;
+  s.sync = "off";
+  selected = dayOf(date);
+  if (!isInPeriod(date, anchor, viewMode)) anchor = dayOf(date);
+  save(); render();
+  if (googleOn()) void syncOne(s, "upsert");
+  toast(`Déplacée au ${longDayFmt.format(date)}`, {
+    action: undo ? "Annuler" : undefined,
+    onAction: () => {
+      const back = new Date(previous);
+      moveSession(id, dayOf(back), { undo: false });
+    },
+  });
 }
 
 function finalizeRemoval() {
@@ -164,7 +198,8 @@ function syncMeta(s) {
 
 function row(s, now) {
   const li = document.createElement("li");
-  li.className = `session${s.done ? " is-done" : ""}`;
+  li.className = `session t-${s.type ?? "other"}${s.done ? " is-done" : ""}`;
+  li.dataset.dragId = s.id;
 
   const check = document.createElement("button");
   check.type = "button";
@@ -205,7 +240,14 @@ function row(s, now) {
   del.setAttribute("aria-label", `Supprimer ${stripEmoji(s.title)}`);
   del.addEventListener("click", () => removeSession(s.id));
 
-  li.append(check, badge, main, time, del);
+  const move = document.createElement("button");
+  move.type = "button";
+  move.className = "row-btn";
+  move.textContent = "📅";
+  move.setAttribute("aria-label", `Changer le jour de ${stripEmoji(s.title)}`);
+  move.addEventListener("click", () => openMovePicker(s));
+
+  li.append(check, badge, main, time, move, del);
   return li;
 }
 
@@ -231,27 +273,67 @@ function render() {
   $("done-summary").textContent = `Faites (${done.length})`;
   $("empty").hidden = groups.length > 0 || done.length > 0;
 
-  renderWeek(now);
+  renderCalendar(now);
+  renderDay(now);
   renderSyncState();
 }
 
-function renderWeek(now) {
-  const week = weekSummary(sessions, now);
-  $("week-text").textContent = weekText(week);
-  $("week-strip").replaceChildren(...week.days.map((d) => {
-    const li = document.createElement("li");
-    li.className = `week-day${d.isToday ? " is-today" : ""}`;
-    const initial = document.createElement("span");
-    initial.textContent = weekdayInitial.format(d.date).toUpperCase();
+const PIP_MAX = 3;
+
+function pip(item) {
+  const el = document.createElement("span");
+  el.className = `pip ${item.type} s-${item.state}`;
+  return el;
+}
+
+function cellLabel(c) {
+  const d = capitalize(longDayFmt.format(c.date));
+  if (!c.count) return `${d} : rien de prévu`;
+  return `${d} : ${c.count} ${c.count > 1 ? "séances" : "séance"}, ${c.done} faite${c.done > 1 ? "s" : ""}`;
+}
+
+function renderCalendar(now) {
+  const grid = viewMode === "month" ? monthGrid(sessions, anchor, now) : weekGrid(sessions, anchor, now);
+  $("cal").classList.toggle("is-week", viewMode === "week");
+  $("mode-week").setAttribute("aria-pressed", String(viewMode === "week"));
+  $("mode-month").setAttribute("aria-pressed", String(viewMode === "month"));
+  $("cal-label").textContent = grid.label;
+  $("cal-today").hidden = isInPeriod(now, anchor, viewMode) && (!selected || isoDay(selected) === isoDay(now));
+  $("week-text").textContent = weekText(weekSummary(sessions, now));
+
+  const selectedKey = selected ? isoDay(selected) : isoDay(now);
+  $("cal-grid").replaceChildren(...grid.cells.map((c) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `cell${c.isToday ? " today" : ""}${c.inMonth ? "" : " out"}${c.key === selectedKey ? " selected" : ""}`;
+    btn.dataset.date = c.key;
+    btn.setAttribute("aria-label", cellLabel(c));
+    btn.setAttribute("aria-pressed", String(c.key === selectedKey));
     const num = document.createElement("span");
-    num.className = "num";
-    num.textContent = String(d.date.getDate());
-    const dot = document.createElement("span");
-    dot.className = `dot${d.count ? (d.done === d.count ? " done" : " planned") : ""}`;
-    li.append(initial, num, dot);
-    li.setAttribute("aria-label", `${shortDayFmt.format(d.date)} : ${d.count ? `${d.done} sur ${d.count} faite(s)` : "rien de prévu"}`);
-    return li;
+    num.className = "cell-num";
+    num.textContent = String(c.date.getDate());
+    const pips = document.createElement("span");
+    pips.className = "pips";
+    if (c.count > PIP_MAX) {
+      const more = document.createElement("span");
+      more.className = "more";
+      more.textContent = `+${c.count - 2}`;
+      pips.append(...c.items.slice(0, 2).map(pip), more);
+    } else {
+      pips.append(...c.items.map(pip));
+    }
+    btn.append(num, pips);
+    return btn;
   }));
+}
+
+function renderDay(now) {
+  const day = selected ?? dayOf(now);
+  const isToday = isoDay(day) === isoDay(now);
+  $("day-title").textContent = `${isToday ? "Aujourd'hui · " : ""}${capitalize(longDayFmt.format(day))}`;
+  const items = sessionsOn(sessions, day);
+  $("day-list").replaceChildren(...items.map((s) => row(s, now)));
+  $("day-empty").hidden = items.length > 0;
 }
 
 function renderSyncState() {
@@ -326,6 +408,52 @@ $("composer").addEventListener("submit", (e) => {
   forcedType = null;
   $("add-input").value = "";
   renderComposer();
+});
+
+// Calendrier : bascule semaine / mois, navigation, choix d'un jour.
+function setMode(mode) {
+  viewMode = mode;
+  localStorage.setItem(VIEW_KEY, mode);
+  anchor = selected ?? new Date();
+  render();
+}
+$("mode-week").addEventListener("click", () => setMode("week"));
+$("mode-month").addEventListener("click", () => setMode("month"));
+$("cal-prev").addEventListener("click", () => { anchor = shiftAnchor(anchor, viewMode, -1); render(); });
+$("cal-next").addEventListener("click", () => { anchor = shiftAnchor(anchor, viewMode, 1); render(); });
+$("cal-today").addEventListener("click", () => { anchor = new Date(); selected = null; render(); });
+$("cal-grid").addEventListener("click", (e) => {
+  const date = fromIsoDay(e.target.closest("[data-date]")?.dataset.date);
+  if (!date) return;
+  selected = date;
+  if (!isInPeriod(date, anchor, viewMode)) anchor = date; // case grisée d'un autre mois
+  render();
+  renderComposer();
+  // En vue mois, le détail est sous la grille : on le fait apparaître au-dessus de la barre de saisie.
+  $("day-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+$("day-add").addEventListener("click", () => $("add-input").focus());
+
+// Sélecteur de date natif (Android, iPhone) pour « Changer le jour ».
+let moving = null;
+function openMovePicker(session) {
+  moving = session.id;
+  const input = $("move-date");
+  input.value = isoDay(new Date(session.start));
+  try { input.showPicker(); } catch { input.click(); }
+}
+$("move-date").addEventListener("change", (e) => {
+  const date = fromIsoDay(e.target.value);
+  if (date && moving) moveSession(moving, date);
+  moving = null;
+});
+
+// Glisser-déposer d'une séance sur un jour.
+enableDrag({
+  itemSelector: "[data-drag-id]",
+  targetSelector: "[data-date]",
+  label: (item) => item.querySelector(".s-title")?.textContent ?? "Séance",
+  onDrop: (id, key) => { const date = fromIsoDay(key); if (date) moveSession(id, date); },
 });
 
 $("sync-btn").addEventListener("click", () => void syncAll());

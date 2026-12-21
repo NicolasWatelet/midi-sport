@@ -49,3 +49,47 @@ test("texte de semaine : vide et singulier", () => {
   assert.equal(weekText({ total: 0, done: 0 }), "Aucune séance cette semaine");
   assert.equal(weekText({ total: 1, done: 0 }), "0 sur 1 séance faite cette semaine");
 });
+
+import { monthGrid, weekGrid, sessionState, shiftAnchor, isInPeriod, isoDay, fromIsoDay } from "../view.js";
+import { moveStart } from "../session.js";
+
+test("monthGrid : toujours 42 cases, commence un lundi, marque les autres mois", () => {
+  const g = monthGrid([], new Date(2026, 11, 15), new Date(2026, 11, 21));
+  assert.equal(g.cells.length, 42);
+  assert.equal(g.cells[0].date.getDay(), 1);
+  assert.equal(g.label, "Décembre 2026");
+  assert.equal(g.cells.filter((c) => c.inMonth).length, 31);
+  assert.equal(g.cells.filter((c) => c.isToday).length, 1);
+});
+
+test("weekGrid : 7 jours lundi → dimanche avec les séances et leur état", () => {
+  const now = new Date(2026, 11, 23, 10);
+  const sessions = [
+    { id: "a", type: "run", done: true, start: new Date(2026, 11, 21, 9).toISOString() },
+    { id: "b", type: "strength", done: false, start: new Date(2026, 11, 22, 18).toISOString() },
+    { id: "c", type: "run", done: false, start: new Date(2026, 11, 26, 9).toISOString() },
+  ];
+  const g = weekGrid(sessions, now, now);
+  assert.equal(g.cells.length, 7);
+  assert.deepEqual(g.cells.map((c) => c.items.map((i) => i.state)), [["done"], ["missed"], [], [], [], ["planned"], []]);
+});
+
+test("sessionState : une séance d'aujourd'hui non faite reste « à venir »", () => {
+  const now = new Date(2026, 11, 21, 20);
+  assert.equal(sessionState({ done: false, start: new Date(2026, 11, 21, 8).toISOString() }, now), "planned");
+  assert.equal(sessionState({ done: false, start: new Date(2026, 11, 20, 8).toISOString() }, now), "missed");
+});
+
+test("shiftAnchor / isInPeriod / isoDay", () => {
+  assert.equal(isoDay(shiftAnchor(new Date(2026, 11, 15), "month", 1)), "2027-01-01");
+  assert.equal(isoDay(shiftAnchor(new Date(2026, 11, 21), "week", -1)), "2026-12-14");
+  assert.ok(isInPeriod(new Date(2026, 11, 27), new Date(2026, 11, 21), "week"));
+  assert.ok(!isInPeriod(new Date(2026, 11, 28), new Date(2026, 11, 21), "week"));
+  assert.equal(fromIsoDay("2026-02-30"), null);
+  assert.equal(isoDay(fromIsoDay("2026-12-05")), "2026-12-05");
+});
+
+test("moveStart garde l'heure locale et change le jour", () => {
+  const moved = new Date(moveStart(new Date(2026, 11, 21, 18, 30).toISOString(), new Date(2026, 11, 26)));
+  assert.deepEqual([moved.getDate(), moved.getHours(), moved.getMinutes()], [26, 18, 30]);
+});

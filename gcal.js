@@ -71,8 +71,8 @@ export async function createEvent(cfg, session) {
 
 export async function updateEvent(cfg, session) {
   if (!session.gcalId) return createEvent(cfg, session);
-  const body = { summary: displayTitle(session) };
-  const res = await call(cfg, "PATCH", `/events/${encodeURIComponent(session.gcalId)}`, body);
+  // Titre, horaire et alerte : couvre aussi bien « fait » que « déplacé ».
+  const res = await call(cfg, "PATCH", `/events/${encodeURIComponent(session.gcalId)}`, eventBody(session, timeZone()));
   return res ? session.gcalId : createEvent(cfg, session);
 }
 

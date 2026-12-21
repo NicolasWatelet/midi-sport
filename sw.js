@@ -1,6 +1,6 @@
 // Service worker minimal : l'app se lance hors ligne (les appels Google passent par le réseau).
-const CACHE = "midi-v1";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "parse.js", "session.js", "ics.js", "gcal.js", "view.js",
+const CACHE = "midi-v2";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "parse.js", "session.js", "ics.js", "gcal.js", "view.js", "drag.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
